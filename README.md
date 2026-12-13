@@ -39,7 +39,9 @@ Progress is saved next to the deck, e.g. `decks/spanish.session.json`.
 ## Roadmap
 
 Yeah so no real roadmap other than this is meant to be a GUI app,
-just still working on logic before focusing on GUI.
+just still working on logic before focusing on GUI. -- DONE.
+
+Also want a reason to come back, such as gamification or something? Make learning fun.
 
 Also probably want some form of settings (likely in the UI) for timing and whatnot.
 
