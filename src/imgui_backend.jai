@@ -232,31 +232,9 @@ VERTEX_POSITION_OFFSET :: #run member_offset(ImGui.ImDrawVert, "pos");
 VERTEX_UV_OFFSET       :: #run member_offset(ImGui.ImDrawVert, "uv");
 VERTEX_COLOR_OFFSET    :: #run member_offset(ImGui.ImDrawVert, "col");
 
-VERTEX_SHADER_SOURCE :: #string END
-#version 330
-uniform mat4 projection;
-in vec2 position;
-in vec2 uv;
-in vec4 color;
-out vec2 fragment_uv;
-out vec4 fragment_color;
-void main() {
-    fragment_uv = uv;
-    fragment_color = color;
-    gl_Position = projection * vec4(position, 0, 1);
-}
-END
+VERTEX_SHADER_SOURCE :: #run,stallable embed_file("shaders/text.vsh");
 
-FRAGMENT_SHADER_SOURCE :: #string END
-#version 330
-uniform sampler2D font_texture;
-in vec2 fragment_uv;
-in vec4 fragment_color;
-out vec4 output_color;
-void main() {
-    output_color = vec4(fragment_color.rgb, fragment_color.a * texture(font_texture, fragment_uv).r);
-}
-END
+FRAGMENT_SHADER_SOURCE :: #run,stallable embed_file("shaders/text.fsh");
 
 get_clipboard_text :: (user_data: *void) -> *u8 #c_call {
     return SDL_GetClipboardText();

@@ -31,3 +31,13 @@ operator == :: (a: Card, b: Card) -> bool {
     return a.question == b.question
         && a.answer   == b.answer;
 }
+
+embed_file :: (path: string) -> string {
+    file, ok := read_entire_file(path);
+    if !ok {
+        print("oh fuuuuck\n");
+        return "";
+    }
+
+    return file;
+}
