@@ -1,0 +1,38 @@
+# QAI
+
+A flashcard system in Jai.
+
+The name is Question (because flash card) + Jai.
+
+## Building
+
+First, setup repo:
+```sh
+jai first.jai - setup
+```
+
+Then build
+```sh
+jai first.jai - release
+```
+
+>[!NOTE]
+> It is `- release` (and `- setup`) NOT `-release`
+
+Or for a debug build
+
+```sh
+jai first.jai
+```
+
+## Roadmap
+
+Yeah so no real roadmap other than this is meant to be a GUI app,
+just still working on logic before focusing on GUI.
+
+## License
+
+This project is licensed under the [MIT License](https://opensource.org/license/mit),
+see the [LICENSE](LICENSE) for more details.
+
+> (c) 2026 Thoq
