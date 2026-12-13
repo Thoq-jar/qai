@@ -38,10 +38,10 @@ Rating_Option :: struct {
 }
 
 RATING_OPTIONS :: Rating_Option.[
-    .{.AGAIN, "Again", ._1, "1"},
-    .{.HARD,  "Hard",  ._2, "2"},
-    .{.GOOD,  "Good",  ._3, "3"},
-    .{.EASY,  "Easy",  ._4, "4"},
+    .{.EASY,  "Easy",  ._1, "1"},
+    .{.GOOD,  "Good",  ._2, "2"},
+    .{.HARD,  "Hard",  ._3, "3"},
+    .{.AGAIN, "Again", ._4, "4"},
 ];
 
 Display_Scale :: struct {
