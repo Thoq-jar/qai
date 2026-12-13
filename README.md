@@ -47,7 +47,10 @@ Also probably want some form of settings (likely in the UI) for timing and whatn
 
 ## License
 
-This project is licensed under the [MIT License](https://opensource.org/license/mit),
+This projects CODE is licensed under the [MIT License](https://opensource.org/license/mit),
 see the [LICENSE](LICENSE) for more details.
+
+This projects ARTWORK is licensed under the [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
+see the [LICENSE-ART](LICENSE-ART) for more details.
 
 > (c) 2026 Thoq

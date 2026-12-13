@@ -255,7 +255,7 @@ create_device_objects :: () {
     glAttachShader(state.shader_program, fragment_shader);
     glLinkProgram(state.shader_program);
 
-    state.texture_location = glGetUniformLocation(state.shader_program, "font_texture");
+    state.texture_location = glGetUniformLocation(state.shader_program, "source_texture");
     state.projection_location = glGetUniformLocation(state.shader_program, "projection");
     position_location: GLuint = xx glGetAttribLocation(state.shader_program, "position");
     uv_location: GLuint = xx glGetAttribLocation(state.shader_program, "uv");
@@ -296,6 +296,8 @@ create_font_texture :: () {
     glBindTexture(GL_TEXTURE_2D, state.font_texture);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    coverage_swizzle := GLint.[GL_ONE, GL_ONE, GL_ONE, GL_RED];
+    glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, coverage_swizzle.data);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, xx width, xx height, 0, GL_RED, GL_UNSIGNED_BYTE, pixels);
 

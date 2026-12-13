@@ -75,6 +75,9 @@ run_window :: (review: *Review) {
     imgui_backend_init(window);
     defer imgui_backend_shutdown();
 
+    card_art_load();
+    defer card_art_unload();
+
     ImGui.GetIO().IniFilename = null;
     display_scale := query_display_scale(window);
     ui_apply_scale(display_scale);
@@ -143,6 +146,7 @@ render_frame :: () {
 #import "SDL";
 #import "Math";
 #import "GL";
+#import "stb_image";
 ImGui :: #import "ImGui";
 
 #load "platform.jai";
@@ -152,3 +156,4 @@ ImGui :: #import "ImGui";
 #load "features.jai";
 #load "imgui_backend.jai";
 #load "ui.jai";
+#load "art.jai";

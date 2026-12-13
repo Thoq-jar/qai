@@ -58,10 +58,17 @@ session_backup_or_exit :: (path: string) {
     print("Moved the unreadable session file to %.\n", backup_path);
 }
 
-session_find_or_add :: (self: *Session, card: Card) -> *QuestionMetadata {
+session_find :: (self: Session, card: Card) -> *QuestionMetadata {
     for *self.questions {
         if it.card == card return it;
     }
+
+    return null;
+}
+
+session_find_or_add :: (self: *Session, card: Card) -> *QuestionMetadata {
+    existing_question := session_find(self.*, card);
+    if existing_question return existing_question;
 
     question := array_add(*self.questions);
     question.card = card;
@@ -69,11 +76,7 @@ session_find_or_add :: (self: *Session, card: Card) -> *QuestionMetadata {
 }
 
 session_has_card :: (self: Session, card: Card) -> bool {
-    for self.questions {
-        if it.card == card return true;
-    }
-
-    return false;
+    return session_find(self, card) != null;
 }
 
 session_has_overdue :: (self: Session) -> bool {

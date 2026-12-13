@@ -60,6 +60,12 @@ review_typed_answer :: (review: *Review) -> string {
     return trim(to_string(review.answer_buffer.data));
 }
 
+review_card_art :: (review: *Review) -> Card_Art {
+    question := session_find(review.session.*, review.current_card);
+    if !question return .NEW;
+    return card_art_for_rating(question.rating);
+}
+
 review_statistics :: (review: *Review) -> Deck_Statistics {
     statistics: Deck_Statistics;
     now := current_time_consensus();

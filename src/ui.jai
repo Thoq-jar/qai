@@ -3,6 +3,10 @@ CARD_ASPECT_RATIO :: 3.0 / 5.0;
 CARD_PADDING      :: 28.0;
 CARD_ROUNDING     :: 14.0;
 
+TEXT_BACKDROP_PADDING  :: 12.0;
+TEXT_BACKDROP_ROUNDING :: 8.0;
+TEXT_BACKDROP_OPACITY  :: 0.85;
+
 FONT_SIZE_SMALL   :: 14.0;
 FONT_SIZE_BODY    :: 18.0;
 FONT_SIZE_HEADING :: 28.0;
@@ -190,7 +194,7 @@ draw_header :: (review: *Review) {
 }
 
 draw_answering :: (review: *Review) {
-    draw_flashcard("QUESTION", "", review.current_card.question);
+    draw_flashcard(review_card_art(review), "QUESTION", "", review.current_card.question);
 
     ImGui.PushFont(fonts.body);
     defer ImGui.PopFont();
@@ -215,7 +219,7 @@ draw_answering :: (review: *Review) {
 }
 
 draw_revealed :: (review: *Review) {
-    draw_flashcard("ANSWER", review.current_card.question, review.current_card.answer);
+    draw_flashcard(review_card_art(review), "ANSWER", review.current_card.question, review.current_card.answer);
 
     typed_answer := review_typed_answer(review);
     if typed_answer draw_centered_text(fonts.body, tprint("You said: %", typed_answer), COLOR_TEXT_DIM);
@@ -268,7 +272,7 @@ rating_button :: (option: Rating_Option, size: ImGui.ImVec2) -> bool {
     return clicked;
 }
 
-draw_flashcard :: (label: string, caption: string, text: string) {
+draw_flashcard :: (art: Card_Art, label: string, caption: string, text: string) {
     width := ImGui.GetContentRegionAvail().x;
     padding := scaled(CARD_PADDING);
     inner_width := width - padding * 2;
@@ -293,18 +297,40 @@ draw_flashcard :: (label: string, caption: string, text: string) {
     draw_list := ImGui.GetWindowDrawList();
     rounding := scaled(CARD_ROUNDING);
     draw_list.AddRectFilled(draw_list, minimum, maximum, ImGui.GetColorU32(COLOR_SURFACE), rounding);
+    texture := card_art_texture(art);
+    if texture draw_list.AddImageRounded(draw_list, xx texture, minimum, maximum, .{0, 0}, .{1, 1}, ImGui.GetColorU32(.{1, 1, 1, 1}), rounding);
     draw_list.AddRect(draw_list, minimum, maximum, ImGui.GetColorU32(COLOR_BORDER), rounding);
 
     label_position := ImGui.ImVec2.{minimum.x + padding, minimum.y + padding};
-    draw_list.AddText(draw_list, fonts.small, font_size(fonts.small), label_position, ImGui.GetColorU32(COLOR_TEXT_FAINT), label);
+    draw_text_backdrop(draw_list, label_position, text_size(fonts.small, label), scaled(TEXT_BACKDROP_PADDING * 0.5));
+    draw_list.AddText(draw_list, fonts.small, font_size(fonts.small), label_position, ImGui.GetColorU32(COLOR_TEXT_DIM), label);
 
     block_minimum_top := minimum.y + padding + label_height + line_gap;
     block_top := max(minimum.y + (height - block_height) * 0.5, block_minimum_top);
+    block_width := max(widest_line(fonts.heading, text_lines), widest_line(fonts.body, caption_lines));
+    block_position := ImGui.ImVec2.{minimum.x + (width - block_width) * 0.5, block_top};
+    draw_text_backdrop(draw_list, block_position, .{block_width, block_height}, scaled(TEXT_BACKDROP_PADDING));
+
     if caption_lines.count {
         draw_centered_lines(draw_list, fonts.body, caption_lines, minimum.x, width, block_top, COLOR_TEXT_DIM);
         block_top += caption_height + line_gap;
     }
     draw_centered_lines(draw_list, fonts.heading, text_lines, minimum.x, width, block_top, COLOR_TEXT);
+}
+
+draw_text_backdrop :: (draw_list: *ImGui.ImDrawList, position: ImGui.ImVec2, size: ImGui.ImVec2, padding: float) {
+    color := COLOR_BACKGROUND;
+    color.w = TEXT_BACKDROP_OPACITY;
+
+    minimum := ImGui.ImVec2.{floor(position.x - padding), floor(position.y - padding)};
+    maximum := ImGui.ImVec2.{floor(position.x + size.x + padding), floor(position.y + size.y + padding)};
+    draw_list.AddRectFilled(draw_list, minimum, maximum, ImGui.GetColorU32(color), scaled(TEXT_BACKDROP_ROUNDING));
+}
+
+widest_line :: (font: *ImGui.ImFont, lines: [] string) -> float {
+    widest: float;
+    for lines widest = max(widest, font.CalcTextSizeA(font, font_size(font), FLOAT32_MAX, 0, it).x);
+    return widest;
 }
 
 draw_centered_lines :: (draw_list: *ImGui.ImDrawList, font: *ImGui.ImFont, lines: [] string, left: float, width: float, top: float, color: ImGui.ImVec4) {
