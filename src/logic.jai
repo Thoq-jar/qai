@@ -14,6 +14,8 @@ session_destroy :: (session: *Session) {
 
 session_save_to_disk :: (session: Session, path: string) -> bool {
     session_str := json_write_string(session);
+    defer free(session_str);
+
     success := write_entire_file(path, session_str);
     if !success {
         print("Failed to save session: write to file failed.\n");
@@ -92,6 +94,24 @@ session_get_overdue :: (self: Session) -> [..] QuestionMetadata {
     }
 
     return due;
+}
+
+session_most_overdue :: (self: Session) -> QuestionMetadata, bool {
+    now := current_time_consensus();
+    most_overdue: *QuestionMetadata;
+
+    for *self.questions {
+        if it.reask > now continue;
+        if most_overdue && most_overdue.reask <= it.reask continue;
+        most_overdue = it;
+    }
+
+    if !most_overdue {
+        empty_metadata: QuestionMetadata;
+        return empty_metadata, false;
+    }
+
+    return most_overdue.*, true;
 }
 
 get_next_appearence_from_rating :: (rating: Rating, now: Apollo_Time) -> Apollo_Time {

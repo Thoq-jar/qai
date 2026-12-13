@@ -7,6 +7,13 @@ JAISON_PATCHES :: string.[
     "jaison_parse_variant.patch",
 ];
 
+BUILD_DIRECTORY_DEBUG   :: "build_debug";
+BUILD_DIRECTORY_RELEASE :: "build_release";
+
+NATIVE_LIBRARIES_WINDOWS :: string.["SDL/windows/SDL2.dll", "ImGui/windows/ImGui.dll"];
+NATIVE_LIBRARIES_LINUX   :: string.["SDL/linux/libSDL2.so", "ImGui/linux/ImGui.so"];
+NATIVE_LIBRARIES_MACOS   :: string.["SDL/macos/libSDL2.dylib", "ImGui/macos/ImGui.dylib"];
+
 #run,stallable build();
 
 build :: () {
@@ -27,14 +34,14 @@ build :: () {
     set_working_directory(#filepath);
 
     if array_find(arguments, "setup") {
-        setup();
+        setup(options.os_target);
         return;
     }
 
     optimized := false;
     set_optimization(*options, .DEBUG);
     options.arithmetic_overflow_check = .FATAL;
-    build_directory := "build_debug";
+    build_directory := BUILD_DIRECTORY_DEBUG;
     options.output_executable_name = "qai";
     options.backend = .X64;
     if options.os_target == .MACOS  options.backend = .LLVM;
@@ -43,7 +50,7 @@ build :: () {
         if argument == {
           case "release";
             optimized = true;
-            build_directory = "build_release";
+            build_directory = BUILD_DIRECTORY_RELEASE;
             set_optimization(*options, .OPTIMIZED);
             options.llvm_options.enable_split_modules = false;
             options.array_bounds_check = .ON;
@@ -61,6 +68,7 @@ build :: () {
 
     options.output_path = build_directory;
     make_directory_if_it_does_not_exist(build_directory);
+    copy_native_libraries(options.os_target, build_directory, overwrite = false);
 
     workspace := compiler_create_workspace(options.output_executable_name);
     set_build_options(options, workspace);
@@ -101,12 +109,42 @@ build :: () {
     compiler_end_intercept(workspace);
 }
 
-setup :: () {
+setup :: (os_target: Operating_System_Tag) {
     submodule_result := run_command("git", "submodule", "update", "--init", "--recursive", capture_and_return_output = true);
     if !exited_successfully(submodule_result) fail("Failed to initialize submodules.");
 
     for JAISON_PATCHES apply_jaison_patch(it);
+
+    for string.[BUILD_DIRECTORY_DEBUG, BUILD_DIRECTORY_RELEASE] {
+        make_directory_if_it_does_not_exist(it);
+        copy_native_libraries(os_target, it, overwrite = true);
+    }
+
     print("Setup complete.\n");
+}
+
+copy_native_libraries :: (os_target: Operating_System_Tag, build_directory: string, overwrite: bool) {
+    modules_directory := tprint("%/modules", compiler_get_base_path());
+
+    for native_libraries_for(os_target) {
+        destination := tprint("%/%", build_directory, path_filename(it));
+        if !overwrite && file_exists(destination) continue;
+
+        source := tprint("%/%", modules_directory, it);
+        if !copy_file(source, destination) fail(tprint("Failed to copy native library '%' to '%'.", source, destination));
+        print("Copied: % -> %\n", path_filename(it), build_directory);
+    }
+}
+
+native_libraries_for :: (os_target: Operating_System_Tag) -> [] string {
+    if os_target == {
+        case .WINDOWS; return NATIVE_LIBRARIES_WINDOWS;
+        case .LINUX;   return NATIVE_LIBRARIES_LINUX;
+        case .MACOS;   return NATIVE_LIBRARIES_MACOS;
+    }
+
+    compiler_report(tprint("No native libraries known for target OS '%'.", os_target), mode = .WARNING);
+    return .[];
 }
 
 apply_jaison_patch :: (patch_name: string) {
@@ -159,5 +197,7 @@ fail :: (message: string) {
 #import "Compiler";
 #import "Basic";
 #import "File";
+#import "File_Utilities";
 #import "Metaprogram_Plugins";
 #import "Process";
+#import "String";

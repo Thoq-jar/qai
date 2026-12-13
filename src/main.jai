@@ -1,122 +1,149 @@
+CARDS_PATH   :: "cards.json";
+SESSION_PATH :: "session.json";
+
+WINDOW_WIDTH          :: 1024;
+WINDOW_HEIGHT         :: 720;
+WINDOW_MINIMUM_WIDTH  :: 560;
+WINDOW_MINIMUM_HEIGHT :: 520;
+
 main :: () {
-    read_success, cards_json := read_cards("cards.json");
+    read_success, cards_json := read_cards(CARDS_PATH);
     if !read_success return;
     defer free(cards_json);
 
     parse_success, cards := parse_cards(cards_json);
     if !parse_success return;
 
-    install_quit_handler();
+    platform_install_quit_handler();
 
-    session_create_ok, session := session_create_from_disk("session.json");
+    session_create_ok, session := session_create_from_disk(SESSION_PATH);
     if !session_create_ok {
         print("failed to load session from disk, creating a new one...\n");
     }
     defer session_destroy(*session);
 
-    question_loop(cards, *session);
+    review := review_create(cards, *session, SESSION_PATH);
+    run_window(*review);
 
     //todo: more than one name (when ui happens or by deck name).
-    ok := session_save_to_disk(session, "session.json");
-    _ = ok; //todo: show error in ui when happens.
+    session_save_to_disk(session, SESSION_PATH);
 }
 
-rate :: (card: Card) -> Rating, bool {
+run_window :: (review: *Review) {
+    platform_prepare_video();
+
+    if SDL_Init(SDL_INIT_VIDEO) != 0 {
+        print("Could not initialize SDL: %\n", to_string(SDL_GetError()));
+        return;
+    }
+    defer SDL_Quit();
+
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, xx SDL_GL_CONTEXT_PROFILE_CORE);
+
+    initial_scale := platform_display_content_scale(0);
+    window_flags := SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_HIDDEN;
+    window := SDL_CreateWindow("QAI", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, xx (WINDOW_WIDTH * initial_scale), xx (WINDOW_HEIGHT * initial_scale), window_flags);
+    if window == null {
+        print("Could not create window: %\n", to_string(SDL_GetError()));
+        return;
+    }
+    defer SDL_DestroyWindow(window);
+    SDL_SetWindowMinimumSize(window, xx (WINDOW_MINIMUM_WIDTH * initial_scale), xx (WINDOW_MINIMUM_HEIGHT * initial_scale));
+    platform_follow_system_theme(window);
+    SDL_ShowWindow(window);
+
+    gl_context := SDL_GL_CreateContext(window);
+    if !gl_context {
+        print("Could not create OpenGL context: %\n", to_string(SDL_GetError()));
+        return;
+    }
+    defer SDL_GL_DeleteContext(gl_context);
+
+    SDL_GL_SetSwapInterval(1);
+    gl_load(*gl, SDL_GL_GetProcAddress);
+
+    imgui_context := ImGui.CreateContext();
+    defer ImGui.DestroyContext(imgui_context);
+
+    imgui_backend_init(window);
+    defer imgui_backend_shutdown();
+
+    ImGui.GetIO().IniFilename = null;
+    display_scale := query_display_scale(window);
+    ui_apply_scale(display_scale);
+
     while !should_quit {
-        print(" Rate this question from 0 (again!) 1 (easy) 2 (good) 3 (hard)\n");
-        input := read_line_dynamic("   Rating > ");
-        if should_quit break;
+        if !process_events(window) break;
 
-        value, parsed := string_to_int(input);
-        if !parsed {
-            print("invalid number\n");
-            continue;
+        current_scale := query_display_scale(window);
+        if current_scale != display_scale {
+            display_scale = current_scale;
+            ui_apply_scale(display_scale);
+            imgui_backend_rebuild_font_texture();
         }
-        if value < 0 || value > 3 {
-            print("out of range of: 0-3!\n");
-            continue;
-        }
-        return rating_from_number(value), true;
-    }
 
-    empty_rating: Rating;
-    return empty_rating, false;
+        imgui_backend_new_frame(window);
+        ImGui.NewFrame();
+        imgui_backend_update_cursor();
+
+        review_update(review);
+        ui_draw(review);
+
+        ImGui.Render();
+        render_frame();
+        SDL_GL_SwapWindow(window);
+        reset_temporary_storage();
+    }
 }
 
-post_question :: (card: Card) -> QuestionMetadata, bool {
-    now := current_time_consensus();
-    rating, rated := rate(card);
-    if !rated {
-        empty_metadata: QuestionMetadata;
-        return empty_metadata, false;
-    }
-    reask := get_next_appearence_from_rating(rating, now);
-    return .{card = card, time = now, reask = reask, rating = rating}, true;
-}
+process_events :: (window: *SDL_Window) -> keep_running: bool {
+    event: SDL_Event;
+    while SDL_PollEvent(*event) {
+        imgui_backend_process_event(*event);
+        if event.type == SDL_QUIT return false;
 
-ask :: (card: Card) -> QuestionMetadata, bool {
-    print("Question: %\n", card.question);
-    response := trim(read_line_dynamic("> "));
-    if should_quit {
-        empty_metadata: QuestionMetadata;
-        return empty_metadata, false;
+        if event.type != SDL_WINDOWEVENT || event.window.windowID != SDL_GetWindowID(window) continue;
+        if event.window.event == SDL_WINDOWEVENT_CLOSE return false;
+        if event.window.event == SDL_WINDOWEVENT_FOCUS_GAINED platform_follow_system_theme(window);
     }
 
-    print(" you said: %\n", response);
-    print(" correct:  %\n", card.answer);
-    metadata, answered := post_question(card);
-    return metadata, answered;
-}
-
-ask_overdue :: (session: *Session) -> bool {
-    overdue := session_get_overdue(session.*);
-    defer array_free(overdue);
-
-    for overdue {
-        result, answered := ask(it.card);
-        if !answered return false;
-        session_upsert(session, result);
-    }
     return true;
 }
 
-question_loop :: (cards: [..] Card, session: *Session) {
-    while !should_quit {
-        if !ask_overdue(session) return;
+query_display_scale :: (window: *SDL_Window) -> Display_Scale {
+    scale: Display_Scale;
+    scale.content = platform_display_content_scale(SDL_GetWindowDisplayIndex(window));
 
-        card, found := find_unasked_card(cards, session.*);
-        if !found {
-            wait_for_overdue(session.*);
-            continue;
-        }
+    window_width, drawable_width, unused_height: s32;
+    SDL_GetWindowSize(window, *window_width, *unused_height);
+    SDL_GL_GetDrawableSize(window, *drawable_width, *unused_height);
+    if window_width > 0 scale.pixel = cast(float) drawable_width / window_width;
 
-        result, answered := ask(card);
-        if !answered return;
-        session_upsert(session, result);
-    }
+    return scale;
 }
 
-find_unasked_card :: (cards: [..] Card, session: Session) -> Card, bool {
-    for cards {
-        if !session_has_card(session, it) return it, true;
-    }
-
-    empty_card: Card;
-    return empty_card, false;
-}
-
-wait_for_overdue :: (session: Session) {
-    print("Nothing due, waiting for the next question (Ctrl+C to quit).\n");
-    while !should_quit && !session_has_overdue(session) {
-        sleep_milliseconds(500);
-    }
+render_frame :: () {
+    glClearColor(COLOR_BACKGROUND.x, COLOR_BACKGROUND.y, COLOR_BACKGROUND.z, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    imgui_backend_render(ImGui.GetDrawData());
 }
 
 #import "Basic";
 #import "Jaison";
 #import "File";
+#import "File_Utilities";
 #import "String";
+#import "SDL";
+#import "Math";
+#import "GL";
+ImGui :: #import "ImGui";
 
+#load "platform.jai";
 #load "types.jai";
 #load "logic.jai";
 #load "utils.jai";
+#load "features.jai";
+#load "imgui_backend.jai";
+#load "ui.jai";
