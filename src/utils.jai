@@ -1,7 +1,7 @@
 read_cards :: (path: string) -> (bool, string) {
     cards_json, success := read_entire_file(path);
     if !success {
-        print("Failed to read file.\n");
+        print("Failed to read deck '%'.\n", path);
         return false, "";
     }
 

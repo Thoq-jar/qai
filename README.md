@@ -27,6 +27,15 @@ Or for a debug build
 jai first.jai
 ```
 
+## Usage
+
+Pass a deck to open, it defaults to `cards.json`:
+```sh
+qai decks/spanish.json
+```
+
+Progress is saved next to the deck, e.g. `decks/spanish.session.json`.
+
 ## Roadmap
 
 Yeah so no real roadmap other than this is meant to be a GUI app,

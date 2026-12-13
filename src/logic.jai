@@ -1,3 +1,8 @@
+REQUIRED_GOOD_COUNT   :: 2;
+GOOD_GRADUATION_DAYS  :: 1;
+EASY_GRADUATION_DAYS  :: 4;
+MAXIMUM_INTERVAL_DAYS :: 365;
+
 Session :: struct {
     questions: [..] QuestionMetadata;
 }
@@ -7,7 +12,6 @@ session_create :: () -> Session {
     return session;
 }
 
-// todo: persist to disk!
 session_destroy :: (session: *Session) {
     array_free(session.questions);
 }
@@ -54,15 +58,14 @@ session_backup_or_exit :: (path: string) {
     print("Moved the unreadable session file to %.\n", backup_path);
 }
 
-session_upsert :: (self: *Session, meta: QuestionMetadata) {
+session_find_or_add :: (self: *Session, card: Card) -> *QuestionMetadata {
     for *self.questions {
-        if it.card == meta.card {
-            it.* = meta;
-            return;
-        }
+        if it.card == card return it;
     }
 
-    array_add(*self.questions, meta);
+    question := array_add(*self.questions);
+    question.card = card;
+    return question;
 }
 
 session_has_card :: (self: Session, card: Card) -> bool {
@@ -114,17 +117,60 @@ session_most_overdue :: (self: Session) -> QuestionMetadata, bool {
     return most_overdue.*, true;
 }
 
-get_next_appearence_from_rating :: (rating: Rating, now: Apollo_Time) -> Apollo_Time {
+question_rate :: (question: *QuestionMetadata, rating: Rating, now: Apollo_Time) {
+    question.time = now;
+    question.rating = rating;
+
+    if question.graduated {
+        question_rate_graduated(question, rating, now);
+    } else {
+        question_rate_learning(question, rating, now);
+    }
+}
+
+session_path_for_deck :: (cards_path: string) -> string {
+    return sprint("%.session.json", path_strip_extension(cards_path));
+}
+
+#scope_file
+
+question_rate_learning :: (question: *QuestionMetadata, rating: Rating, now: Apollo_Time) {
     if #complete rating == {
         case .AGAIN;
-            return now + minutes_to_apollo(1);
+            question.good_count = 0;
+            question.reask = now + minutes_to_apollo(1);
         case .EASY;
-            //todo: graduate
-            return now + days_to_apollo(4);
+            question_schedule_days(question, EASY_GRADUATION_DAYS, now);
         case .GOOD;
-            //todo: track 2 good = graduate
-            return now + minutes_to_apollo(10);
+            question.good_count += 1;
+            if question.good_count >= REQUIRED_GOOD_COUNT {
+                question_schedule_days(question, GOOD_GRADUATION_DAYS, now);
+            } else {
+                question.reask = now + minutes_to_apollo(10);
+            }
         case .HARD;
-            return now + minutes_to_apollo(6);
+            question.reask = now + minutes_to_apollo(6);
     }
+}
+
+question_rate_graduated :: (question: *QuestionMetadata, rating: Rating, now: Apollo_Time) {
+    if #complete rating == {
+        case .AGAIN;
+            question.graduated = false;
+            question.good_count = 0;
+            question.interval_days = 0;
+            question.reask = now + minutes_to_apollo(1);
+        case .EASY;
+            question_schedule_days(question, question.interval_days * 3, now);
+        case .GOOD;
+            question_schedule_days(question, question.interval_days * 2, now);
+        case .HARD;
+            question_schedule_days(question, question.interval_days, now);
+    }
+}
+
+question_schedule_days :: (question: *QuestionMetadata, days: s64, now: Apollo_Time) {
+    question.graduated = true;
+    question.interval_days = min(days, MAXIMUM_INTERVAL_DAYS);
+    question.reask = now + days_to_apollo(question.interval_days);
 }

@@ -81,7 +81,7 @@ ui_draw :: (review: *Review) {
     stage_top := ImGui.GetCursorPosY();
 
     if !review.cards.count {
-        draw_message("No cards", "cards.json is empty.");
+        draw_message("No cards", "This deck is empty.");
     } else if review.stage == {
         case .ANSWERING; draw_answering(review);
         case .REVEALED;  draw_revealed(review);

@@ -47,13 +47,9 @@ review_rate :: (review: *Review, rating: Rating) {
     if review.stage != .REVEALED return;
 
     now := current_time_consensus();
-    metadata := QuestionMetadata.{
-        card = review.current_card,
-        time = now,
-        reask = get_next_appearence_from_rating(rating, now),
-        rating = rating,
-    };
-    session_upsert(review.session, metadata);
+    question := session_find_or_add(review.session, review.current_card);
+    question_rate(question, rating, now);
+
     review.reviewed_count += 1;
     review.save_failed = !session_save_to_disk(review.session.*, review.session_path);
 

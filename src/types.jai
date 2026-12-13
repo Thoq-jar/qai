@@ -19,4 +19,8 @@ QuestionMetadata :: struct {
     time: Apollo_Time;
     reask: Apollo_Time;
     rating: Rating;
+
+    graduated: bool;
+    good_count: s64;
+    interval_days: s64;
 }

@@ -1,5 +1,4 @@
-CARDS_PATH   :: "cards.json";
-SESSION_PATH :: "session.json";
+DEFAULT_CARDS_PATH :: "cards.json";
 
 WINDOW_WIDTH          :: 1024;
 WINDOW_HEIGHT         :: 720;
@@ -7,7 +6,11 @@ WINDOW_MINIMUM_WIDTH  :: 560;
 WINDOW_MINIMUM_HEIGHT :: 520;
 
 main :: () {
-    read_success, cards_json := read_cards(CARDS_PATH);
+    arguments := get_command_line_arguments();
+    defer array_free(arguments);
+    cards_path := ifx arguments.count > 1 then arguments[1] else DEFAULT_CARDS_PATH;
+
+    read_success, cards_json := read_cards(cards_path);
     if !read_success return;
     defer free(cards_json);
 
@@ -16,17 +19,19 @@ main :: () {
 
     platform_install_quit_handler();
 
-    session_create_ok, session := session_create_from_disk(SESSION_PATH);
+    session_path := session_path_for_deck(cards_path);
+    defer free(session_path);
+
+    session_create_ok, session := session_create_from_disk(session_path);
     if !session_create_ok {
         print("failed to load session from disk, creating a new one...\n");
     }
     defer session_destroy(*session);
 
-    review := review_create(cards, *session, SESSION_PATH);
+    review := review_create(cards, *session, session_path);
     run_window(*review);
 
-    //todo: more than one name (when ui happens or by deck name).
-    session_save_to_disk(session, SESSION_PATH);
+    session_save_to_disk(session, session_path);
 }
 
 run_window :: (review: *Review) {
