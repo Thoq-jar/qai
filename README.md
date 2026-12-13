@@ -4,6 +4,8 @@ A flashcard system in Jai.
 
 The name is Question (because flash card) + Jai.
 
+Also the `cards.json` is just some default testing stuff, not really a part of the project.
+
 ## Building
 
 First, setup repo:
