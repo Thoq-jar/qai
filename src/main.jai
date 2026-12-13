@@ -79,22 +79,45 @@ ask :: (card: Card) -> QuestionMetadata, bool {
 
 ask_overdue :: (session: *Session) -> bool {
     overdue := session_get_overdue(session.*);
+    defer array_free(overdue);
+
     for overdue {
         result, answered := ask(it.card);
         if !answered return false;
-        session_add_metadata(session, result);
+        session_upsert(session, result);
     }
     return true;
 }
 
 question_loop :: (cards: [..] Card, session: *Session) {
     while !should_quit {
-        for cards {
-            if !ask_overdue(session) return;
-            result, answered := ask(it);
-            if !answered return;
-            session_add_metadata(session, result);
+        if !ask_overdue(session) return;
+
+        card, found := find_unasked_card(cards, session.*);
+        if !found {
+            wait_for_overdue(session.*);
+            continue;
         }
+
+        result, answered := ask(card);
+        if !answered return;
+        session_upsert(session, result);
+    }
+}
+
+find_unasked_card :: (cards: [..] Card, session: Session) -> Card, bool {
+    for cards {
+        if !session_has_card(session, it) return it, true;
+    }
+
+    empty_card: Card;
+    return empty_card, false;
+}
+
+wait_for_overdue :: (session: Session) {
+    print("Nothing due, waiting for the next question (Ctrl+C to quit).\n");
+    while !should_quit && !session_has_overdue(session) {
+        sleep_milliseconds(500);
     }
 }
 

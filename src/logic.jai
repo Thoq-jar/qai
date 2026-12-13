@@ -34,6 +34,7 @@ session_create_from_disk :: (path: string) -> (bool, Session) {
     parse_success, session := json_parse_string(session_json, Session);
     if !parse_success {
         print("Failed to parse session file.\n");
+        session_backup_or_exit(path);
         session := session_create();
         return false, session;
     }
@@ -41,8 +42,43 @@ session_create_from_disk :: (path: string) -> (bool, Session) {
     return true, session;
 }
 
-session_add_metadata :: (self: *Session, question: QuestionMetadata) {
-     array_add(*self.questions, question);
+session_backup_or_exit :: (path: string) {
+    backup_path := tprint("%.bak", path);
+    if !file_move(path, backup_path) {
+        print("Failed to move % to %, exiting to avoid overwriting it.\n", path, backup_path);
+        exit(1);
+    }
+
+    print("Moved the unreadable session file to %.\n", backup_path);
+}
+
+session_upsert :: (self: *Session, meta: QuestionMetadata) {
+    for *self.questions {
+        if it.card == meta.card {
+            it.* = meta;
+            return;
+        }
+    }
+
+    array_add(*self.questions, meta);
+}
+
+session_has_card :: (self: Session, card: Card) -> bool {
+    for self.questions {
+        if it.card == card return true;
+    }
+
+    return false;
+}
+
+session_has_overdue :: (self: Session) -> bool {
+    now := current_time_consensus();
+
+    for self.questions {
+        if it.reask <= now return true;
+    }
+
+    return false;
 }
 
 session_get_overdue :: (self: Session) -> [..] QuestionMetadata {

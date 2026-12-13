@@ -28,7 +28,10 @@ read_line_dynamic :: (prompt: string = "") -> string {
     chunk: [128] u8;
     while true {
         bytes_read := read(STDIN_FILENO, chunk.data, chunk.count);
-        if bytes_read <= 0 break;
+        if bytes_read <= 0 {
+            should_quit = true;
+            break;
+        }
 
         for 0..bytes_read - 1 {
             char := chunk[it];
@@ -55,4 +58,9 @@ minutes_to_apollo :: (minutes: s64) -> Apollo_Time {
 
 days_to_apollo :: (days: s64) -> Apollo_Time {
     return seconds_to_apollo(days * 24 * 60 * 60);
+}
+
+operator == :: (a: Card, b: Card) -> bool {
+    return a.question == b.question
+        && a.answer   == b.answer;
 }
