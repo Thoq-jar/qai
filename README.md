@@ -32,6 +32,8 @@ jai first.jai
 Yeah so no real roadmap other than this is meant to be a GUI app,
 just still working on logic before focusing on GUI.
 
+Also probably want some form of settings (likely in the UI) for timing and whatnot.
+
 ## License
 
 This project is licensed under the [MIT License](https://opensource.org/license/mit),
