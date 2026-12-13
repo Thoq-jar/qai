@@ -1,9 +1,3 @@
-should_quit: bool;
-
-handle_sigint :: (sig: s32) #c_call {
-    should_quit = true;
-}
-
 main :: () {
     read_success, cards_json := read_cards("cards.json");
     if !read_success return;
@@ -12,10 +6,7 @@ main :: () {
     parse_success, cards := parse_cards(cards_json);
     if !parse_success return;
 
-    sa: sigaction_t;
-    sa.sa_handler = handle_sigint;
-    sigemptyset(*sa.sa_mask);
-    sigaction(SIGINT, *sa, null);
+    install_quit_handler();
 
     session_create_ok, session := session_create_from_disk("session.json");
     if !session_create_ok {
@@ -124,7 +115,6 @@ wait_for_overdue :: (session: Session) {
 #import "Basic";
 #import "Jaison";
 #import "File";
-#import "POSIX";
 #import "String";
 
 #load "types.jai";

@@ -1,0 +1,20 @@
+[28]
+
+[[workspace]]
+#files
+.focus-config
+.gitignore
+README.md
+LICENSE
+first.jai
+
+#dirs
+src
+
+[[settings]]
+tab_size: 4
+
+[[build commands]]
+build_working_dir: .
+open_panel_on_build: true
+auto_jump_to_error: false

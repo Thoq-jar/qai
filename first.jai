@@ -37,6 +37,7 @@ build :: () {
     build_directory := "build_debug";
     options.output_executable_name = "qai";
     options.backend = .X64;
+    if options.os_target == .MACOS  options.backend = .LLVM;
 
     for argument: arguments {
         if argument == {
