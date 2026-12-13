@@ -1,0 +1,15 @@
+diff --git a/typed.jai b/typed.jai
+--- a/typed.jai
++++ b/typed.jai
+@@ -174,6 +178,11 @@ is_generic_json_value :: (info: *Type_Info) -> bool {
+ }
+ 
+ parse_value :: (to_parse: string, slot: *u8, info: *Type_Info, ignore_unknown: bool, field_name: string, rename: Rename_Proc, float_handling: Special_Float_Handling) -> remainder: string, success: bool {
++    if info && info.type == .VARIANT {
++        remainder, success := parse_value(to_parse, slot, (cast(*Type_Info_Variant) info).variant_of, ignore_unknown, field_name, rename, float_handling);
++        return remainder, success;
++    }
++
+ 	remainder := trim_left(to_parse, WHITESPACE_CHARS);
+     if !remainder return "", false;
+ 	success := true;

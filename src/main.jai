@@ -1,3 +1,9 @@
+should_quit: bool;
+
+handle_sigint :: (sig: s32) #c_call {
+    should_quit = true;
+}
+
 main :: () {
     read_success, cards_json := read_cards("cards.json");
     if !read_success return;
@@ -6,65 +12,88 @@ main :: () {
     parse_success, cards := parse_cards(cards_json);
     if !parse_success return;
 
-    question_loop(cards);
+    sa: sigaction_t;
+    sa.sa_handler = handle_sigint;
+    sigemptyset(*sa.sa_mask);
+    sigaction(SIGINT, *sa, null);
+
+    session_create_ok, session := session_create_from_disk("session.json");
+    if !session_create_ok {
+        print("failed to load session from disk, creating a new one...\n");
+    }
+    defer session_destroy(*session);
+
+    question_loop(cards, *session);
+
+    //todo: more than one name (when ui happens or by deck name).
+    ok := session_save_to_disk(session, "session.json");
+    _ = ok; //todo: show error in ui when happens.
 }
 
-rate :: (card: Card) -> Rating {
-    print(" Rate this question from 0 (again!) 1 (easy) 2 (good) 3 (hard)\n");
+rate :: (card: Card) -> Rating, bool {
+    while !should_quit {
+        print(" Rate this question from 0 (again!) 1 (easy) 2 (good) 3 (hard)\n");
+        input := read_line_dynamic("   Rating > ");
+        if should_quit break;
 
-    rating := read_line_dynamic("   Rating > ");
-    val, ok := string_to_int(rating);
-    if !ok {
-        print("invalid number\n");
-        return rate(card);
+        value, parsed := string_to_int(input);
+        if !parsed {
+            print("invalid number\n");
+            continue;
+        }
+        if value < 0 || value > 3 {
+            print("out of range of: 0-3!\n");
+            continue;
+        }
+        return rating_from_number(value), true;
     }
 
-    if val > 3 {
-        print("out of range of: 0-3!\n");
-        return rate(card);
-    }
-
-    return rating_from_number(val);
+    empty_rating: Rating;
+    return empty_rating, false;
 }
 
-post_question :: (card: Card) -> QuestionMetadata {
+post_question :: (card: Card) -> QuestionMetadata, bool {
     now := current_time_consensus();
-    rating := rate(card);
+    rating, rated := rate(card);
+    if !rated {
+        empty_metadata: QuestionMetadata;
+        return empty_metadata, false;
+    }
     reask := get_next_appearence_from_rating(rating, now);
-
-    return .{card = card, time = now, reask = reask, rating = rating};
+    return .{card = card, time = now, reask = reask, rating = rating}, true;
 }
 
-ask_overdue :: (session: *Session) {
-    overdue := session_get_overdue(session.*);
-    if !overdue {
-        return;
-    }
-
-    for overdue {
-        result := ask(it.card);
-        session_add_metadata(session, result);
-    }
-}
-
-ask :: (card: Card) -> QuestionMetadata {
+ask :: (card: Card) -> QuestionMetadata, bool {
     print("Question: %\n", card.question);
     response := trim(read_line_dynamic("> "));
+    if should_quit {
+        empty_metadata: QuestionMetadata;
+        return empty_metadata, false;
+    }
 
     print(" you said: %\n", response);
     print(" correct:  %\n", card.answer);
-
-    return post_question(card);
+    metadata, answered := post_question(card);
+    return metadata, answered;
 }
 
-question_loop :: (cards: [..] Card) {
-    session := session_create();
-    defer session_destroy(*session);
+ask_overdue :: (session: *Session) -> bool {
+    overdue := session_get_overdue(session.*);
+    for overdue {
+        result, answered := ask(it.card);
+        if !answered return false;
+        session_add_metadata(session, result);
+    }
+    return true;
+}
 
-    while true {
+question_loop :: (cards: [..] Card, session: *Session) {
+    while !should_quit {
         for cards {
-            ask_overdue(*session);
-            session_add_metadata(*session, ask(it));
+            if !ask_overdue(session) return;
+            result, answered := ask(it);
+            if !answered return;
+            session_add_metadata(session, result);
         }
     }
 }

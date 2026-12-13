@@ -1,0 +1,14 @@
+diff --git a/typed.jai b/typed.jai
+--- a/typed.jai
++++ b/typed.jai
+@@ -37,6 +37,10 @@ json_parse_file :: (filename: string, $T: Type, ignore_unknown := true, rename :
+ }
+ 
+ json_write_native :: (builder: *String_Builder, data: *void, info: *Type_Info, indent_char := "\t", ignore := ignore_by_note, rename := rename_by_note, float_handling := Special_Float_Handling.SUPPORT_NULL, level := 0) {
++    if info.type == .VARIANT {
++        json_write_native(builder, data, (cast(*Type_Info_Variant) info).variant_of, indent_char, ignore, rename, float_handling, level);
++        return;
++    }
+ 	if info.type == {
+ 		case .BOOL;
+ 			append(builder, ifx (.*)(cast(*bool) data) "true" else "false");

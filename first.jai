@@ -1,6 +1,12 @@
 MIN_COMPILER_VERSION :: Version_Info.{ major = 0, minor = 3, micro = 1  };
 MAX_COMPILER_VERSION :: Version_Info.{ major = 0, minor = 3, micro = 99 };
 
+JAISON_DIRECTORY :: "modules/Jaison";
+JAISON_PATCHES :: string.[
+    "jaison_write_variant.patch",
+    "jaison_parse_variant.patch",
+];
+
 #run,stallable build();
 
 build :: () {
@@ -19,6 +25,11 @@ build :: () {
 
     set_build_options_dc(.{do_output=false});
     set_working_directory(#filepath);
+
+    if array_find(arguments, "setup") {
+        setup();
+        return;
+    }
 
     optimized := false;
     set_optimization(*options, .DEBUG);
@@ -43,7 +54,7 @@ build :: () {
           case "no_output";
             options.output_type = .NO_OUTPUT;
           case;
-            compiler_report(tprint("Command-line argument #%, '%', is invalid. Valid options are: 'debug', 'release'.\n", it_index+1, argument));
+            compiler_report(tprint("Command-line argument #%, '%', is invalid. Valid options are: 'setup', 'debug', 'release', 'no_output'.\n", it_index+1, argument));
         }
     }
 
@@ -89,6 +100,32 @@ build :: () {
     compiler_end_intercept(workspace);
 }
 
+setup :: () {
+    submodule_result := run_command("git", "submodule", "update", "--init", "--recursive", capture_and_return_output = true);
+    if !exited_successfully(submodule_result) fail("Failed to initialize submodules.");
+
+    for JAISON_PATCHES apply_jaison_patch(it);
+    print("Setup complete.\n");
+}
+
+apply_jaison_patch :: (patch_name: string) {
+    patch_path := tprint("../../patches/%", patch_name);
+
+    reverse_check_result := run_command("git", "-C", JAISON_DIRECTORY, "apply", "--reverse", "--check", patch_path, capture_and_return_output = true);
+    if exited_successfully(reverse_check_result) {
+        print("Already applied: %\n", patch_name);
+        return;
+    }
+
+    apply_result := run_command("git", "-C", JAISON_DIRECTORY, "apply", patch_path);
+    if !exited_successfully(apply_result) fail(tprint("Failed to apply patch: %", patch_name));
+    print("Applied: %\n", patch_name);
+}
+
+exited_successfully :: (result: Process_Result) -> bool {
+    return result.type == .EXITED && result.exit_code == 0;
+}
+
 check_compiler_version :: () {
     version_info: Version_Info;
     version_string := compiler_get_version_info(*version_info);
@@ -122,3 +159,4 @@ fail :: (message: string) {
 #import "Basic";
 #import "File";
 #import "Metaprogram_Plugins";
+#import "Process";
